@@ -359,14 +359,7 @@ export default function DashboardPage() {
           <button type="button" disabled={!Object.keys(task.codebookVersions ?? {}).length} className={downloadButtonClass} onClick={() => {
             downloadContent(`codebook-versions-${task._id}.json`, JSON.stringify(buildCodebookExport(task, annotations), null, 2));
           }}><Download size={15} aria-hidden="true" /> Batch codebooks</button>
-        </section>
-
-        {task.datasetSeparation && (task.datasetSeparation.missingAll > 0 || task.datasetSeparation.missingVal > 0 || (task.datasetSeparation.fullMissing ?? 0) > 0) && <section role="status" className="rounded-md border border-border bg-card px-4 py-3 text-sm">
-          Overlap is unverified for {task.datasetSeparation.missingAll} D_all and {task.datasetSeparation.missingVal} D_val rows with missing {task.datasetSeparation.matchBy === "text" ? "case notes" : "IDs"}.
-          {(task.datasetSeparation.fullMissing ?? 0) > 0 && ` The full dataset also has ${task.datasetSeparation.fullMissing} rows with missing case notes.`}
-        </section>}
-        <div className="flex flex-wrap gap-3">
-          {(["d_val", "d_all"] as const).map((kind) => <button key={kind} type="button" disabled={kind === "d_val" && !task.valFile} className="rounded-md border border-border bg-card px-3 py-2 text-xs disabled:opacity-50" onClick={async () => {
+          {(["d_val", "d_all"] as const).map((kind) => <button key={kind} type="button" disabled={kind === "d_val" && !task.valFile} className={downloadButtonClass} onClick={async () => {
             try {
               const blob = await downloadTaskDataset(taskId!, kind);
               const url = URL.createObjectURL(blob);
@@ -376,8 +369,14 @@ export default function DashboardPage() {
               link.click();
               URL.revokeObjectURL(url);
             } catch { toast.error(`Could not download ${kind}.`); }
-          }}>Download {kind}</button>)}
-        </div>
+          }}><Download size={15} aria-hidden="true" /> Download {kind}</button>)}
+        </section>
+
+        {task.datasetSeparation && (task.datasetSeparation.missingAll > 0 || task.datasetSeparation.missingVal > 0 || (task.datasetSeparation.fullMissing ?? 0) > 0) && <section role="status" className="rounded-md border border-border bg-card px-4 py-3 text-sm">
+          Overlap is unverified for {task.datasetSeparation.missingAll} D_all and {task.datasetSeparation.missingVal} D_val rows with missing {task.datasetSeparation.matchBy === "text" ? "case notes" : "IDs"}.
+          {(task.datasetSeparation.fullMissing ?? 0) > 0 && ` The full dataset also has ${task.datasetSeparation.fullMissing} rows with missing case notes.`}
+        </section>}
+
 
         {isRunning && (
           <section
