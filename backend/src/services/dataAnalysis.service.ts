@@ -7,6 +7,7 @@ import type { AuthRequest } from "./tasks.service";
 import { getCollection } from "./database.service";
 import { getAnnotationOutputPath, getUploadsPath } from "../utils/fileUpload";
 import { loadAnalysis, loadAnalysisRecords, summarizeAnalysis } from "../utils/dataAnalysis";
+import { taskSeparatedFile } from "./validationSeparatedFile";
 
 const collectionName = process.env.TASKS_COLLECTION_NAME || "TaskDetails";
 
@@ -38,7 +39,9 @@ async function sources(task: Task, userId: string, taskId: string) {
       try { await fs.access(candidate); predictionFile = candidate; } catch { /* Inference has not produced a durable file yet. */ }
     }
   }
-  return { rawFile, predictionFile };
+  const separatedRaw = await taskSeparatedFile(task, rawFile);
+  const separatedPrediction = predictionFile ? await taskSeparatedFile(task, predictionFile) : null;
+  return { rawFile: separatedRaw, predictionFile: separatedPrediction };
 }
 
 export async function getDataAnalysisSummary(req: AuthRequest, res: Response) {

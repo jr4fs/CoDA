@@ -1,3 +1,4 @@
+import { taskSeparatedFile } from "./validationSeparatedFile";
 import { Request, Response } from "express";
 import { CreateAutoLabelTaskRequest, CreateTaskRequest, StartAutoLabelJobRequest, Task } from "@common/types/tasks";
 import { AnonymizeConfig } from "@common/types/anonymize";
@@ -595,7 +596,12 @@ export async function downloadTaskDataset(req: AuthRequest, res: Response) {
   const filename = kind === "d_val" ? task.valFile : (task.restFile ?? task.file);
   if (!filename || path.basename(filename) !== filename) return res.status(404).json({ success: false, message: "Dataset not found" });
   const file = kind === "d_val" ? getValDatasetPath(filename) : getUploadsPath(filename);
-  return res.download(file, `${kind}-${taskId}.csv`);
+  try {
+    const download = kind === "d_all" ? await taskSeparatedFile(task, file) : file;
+    return res.download(download, `${kind}-${taskId}.csv`);
+  } catch {
+    return res.status(500).json({ success: false, message: "Unable to exclude validation records from the dataset." });
+  }
 }
 
 export async function saveTaskCodebook(req: AuthRequest, res: Response) {
@@ -1497,7 +1503,9 @@ export async function downloadAnnotationOutput(req: AuthRequest, res: Response) 
     });
     if (!task) return res.status(404).json({ success: false, message: "Output file not found" });
     const filePath = getAnnotationOutputPath(safeName);
-    return res.download(filePath, safeName);
+    const download = task.finalInferenceFile && path.basename(task.finalInferenceFile) === safeName
+      ? await taskSeparatedFile(task, filePath) : filePath;
+    return res.download(download, safeName);
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message || "Failed to download" });
   }
@@ -1654,6 +1662,9 @@ export async function startFinalInference(req: AuthRequest, res: Response) {
       });
     }
 
+    // Existing tasks may predate validation separation. Use a filtered view for inference.
+    const inferencePath = await taskSeparatedFile(task, getUploadsPath(path.basename(task.restFile)));
+    const inferenceFilename = path.basename(inferencePath);
     const finalCodebook = Array.isArray(codebook) ? codebook : task.codebook ?? [];
     const userInput = finalCodebook.join("\n") || null;
     const textColumn = task.columns?.[0] || "text";
@@ -1673,7 +1684,7 @@ export async function startFinalInference(req: AuthRequest, res: Response) {
     await axios.post(
         `${ML_BASE_URL}/inference/auto-label`,
         {
-          file_path: task.restFile,
+          file_path: inferenceFilename,
           text_column: textColumn,
           labels: task.labels,
           task_definition: task.description,
@@ -1793,18 +1804,29 @@ export async function getAutoLabelProgress(req: AuthRequest, res: Response) {
       `${ML_BASE_URL}/inference/auto-label/progress/${taskId}`,
       { timeout: 5_000 },
     );
-    if (task.finalInferenceStatus === "ready" && task.finalInferenceFile)
-      return res.json({ ...data, outputFile: task.finalInferenceFile });
+    if (task.finalInferenceStatus === "ready" && task.finalInferenceFile) {
+      const filtered = await filteredCompletedProgress(task, data, task.finalInferenceFile);
+      return res.json({ ...filtered, outputFile: task.finalInferenceFile });
+    }
     if (task.finalInferenceStatus === "error")
       return res.json({ ...data, done: true, error: data.error || "Full-dataset inference failed" });
     if (data.done && !data.error && task.finalInferenceStatus === "running" && task.finalInferenceRunId) {
       const outputFile = await persistFinalInferenceRows(taskId, userID, task.finalInferenceRunId, data.rows ?? []);
-      return res.json({ ...data, outputFile });
+      const filtered = outputFile ? await filteredCompletedProgress(task, data, outputFile) : data;
+      return res.json({ ...filtered, outputFile });
     }
     return res.json(data);
   } catch {
     return res.json({ completed: 0, total: 0, done: false });
   }
+}
+
+async function filteredCompletedProgress(task: Task, data: any, outputFile: string) {
+  if (!Array.isArray(data.rows) || !data.rows.length) return data;
+  const separated = await taskSeparatedFile(task, getAnnotationOutputPath(path.basename(outputFile)));
+  const csv = await fs.readFile(separated, "utf8");
+  const rows = Papa.parse<Record<string, string>>(csv, { header: true, skipEmptyLines: true }).data;
+  return { ...data, rows, completed: rows.length, total: rows.length };
 }
 
 export async function completeAutoLabel(req: AuthRequest, res: Response) {

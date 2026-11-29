@@ -40,6 +40,13 @@ test("removes matching case notes despite different IDs and whitespace", () => {
   assert.doesNotMatch(result.csv, /case note/);
 });
 
+test("removes every validation match despite capitalization or repeated text", () => {
+  const result = separateDatasets('note\nA SAMPLE NOTE\n" a  sample note "\nDifferent', 'note,label\na sample note,yes', "note", "note", [], true);
+  assert.equal(result.removed, 2);
+  assert.match(result.csv, /Different/);
+  assert.doesNotMatch(result.csv.toLowerCase(), /sample note/);
+});
+
 test("does not remove a different note just because IDs match", () => {
   const result = separateDatasets("id,note\na,First\nb,Second", "id,note\na,Different", "note", "note", [], true);
   assert.equal(result.removed, 0);
