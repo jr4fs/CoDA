@@ -14,7 +14,7 @@ for (const width of [1440, 1024, 390]) {
     await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, tasks: [] }) }));
     await page.route("**/api/inference/models", (route) => route.fulfill({ json: [] }));
     await page.goto("http://127.0.0.1:15173/new-codebook");
-    await expect(page.getByRole("heading", { name: "Task files" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Task files", exact: true })).toBeVisible();
     for (const id of ["task-json", "labels-json", "unlabeled-dataset"]) {
       const card = page.locator(`#${id}`).locator("..");
       const box = await card.boundingBox();
