@@ -156,14 +156,13 @@ export const useAIAnnotationController = () => {
       const result = await runValEvaluation(task._id, task.codebook ?? [], "baseline");
       if (!result.success) throw new Error(result.message || "Baseline evaluation failed");
       if (result.inProgress) {
-        for (let attempt = 0; attempt < 1300; attempt += 1) {
+        while (true) {
           await new Promise((resolve) => setTimeout(resolve, 3000));
           const latest = (await getTaskById(task._id)) as { task?: Task };
           if (latest.task?.baselineStatus === "failed") throw new Error("Baseline evaluation failed");
           if (latest.task?.evaluationHistory?.some((snapshot) =>
             snapshot.stage === "baseline" && snapshot.evaluationKey === result.evaluationKey
           )) break;
-          if (attempt === 1299) throw new Error("Baseline evaluation timed out");
         }
       }
       setBaselineStatus({ taskId: task._id, state: "ready" });

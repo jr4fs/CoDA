@@ -407,6 +407,7 @@ export default function AnnotationPage() {
 
               <Grid.Col span={{ base: 12, md: 4 }} h="100%" className={styles.sidebarColumn}>
                 <GuidedTourStep
+                  className={styles.reviewTourStep}
                   order={5}
                   position="bottom"
                   title="Live Codebook"

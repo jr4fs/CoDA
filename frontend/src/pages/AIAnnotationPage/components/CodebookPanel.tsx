@@ -39,7 +39,7 @@ export function CodebookPanel({
   onRemoveStagedRule,
 }: CodebookPanelProps) {
   return (
-    <Paper radius="lg" h="100%" bg={panelBg}>
+    <Paper radius="lg" h="100%" mah="85dvh" mih={0} bg={panelBg}>
       <div style={{ display: "flex", flexDirection: "column", height: "100%", gap: 10, padding: 12 }}>
         <Group justify="space-between">
           <Group gap="xs">

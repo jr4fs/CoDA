@@ -101,7 +101,7 @@ function FinalCodebookCard({ task }: { task: Task }) {
       <CardTitle>Final Codebook</CardTitle>
 
       {visibleRules.length > 0 ? (
-        <ul className="grid gap-1.5 text-xs leading-[1.3] text-[#666]">
+        <ul aria-label="Final codebook rules" tabIndex={showAllRules ? 0 : undefined} className="grid max-h-[60dvh] overflow-y-auto break-words gap-1.5 text-xs leading-[1.3] text-[#666]">
           {visibleRules.map((rule, index) => (
             <li key={`${index}-${rule}`} className="ml-[18px] list-disc">
               <span
@@ -118,7 +118,7 @@ function FinalCodebookCard({ task }: { task: Task }) {
       )}
 
       <div className="mt-auto flex items-end justify-between gap-4 text-xs text-[#666]">
-        {rules.length > 3 ? (
+        {rules.length > 0 ? (
           <button
             type="button"
             onClick={() => setShowAllRules((current) => !current)}

@@ -81,7 +81,7 @@ export async function runValEvaluation(
   const { data } = await apiClient.post<RunValEvalResponse>(
     "/api/metrics/val-eval",
     { taskId, codebook, stage },
-    { timeout: 3_600_000 },
+    { timeout: 0 },
   );
   return data;
 }

@@ -651,6 +651,7 @@ export async function runValEvaluation(req: AuthRequest, res: Response) {
     return res.status(400).json({ success: false, message: "Invalid evaluation stage" });
   }
 
+  let baselineHeartbeat: NodeJS.Timeout | undefined;
   let baselineRunId: string | undefined;
   try {
     const taskCollection = getCollection<Task>(
@@ -741,6 +742,13 @@ export async function runValEvaluation(req: AuthRequest, res: Response) {
       if (!claim.modifiedCount) {
         return res.status(202).json({ success: true, inProgress: true, evaluationKey });
       }
+      // Renew the claim while inference is active. A stopped worker still expires.
+      baselineHeartbeat = setInterval(() => {
+        void taskCollection.updateOne(
+          { _id: taskQueryId as any, userID: userId, baselineRunId, baselineStatus: "running" },
+          { $set: { baselineStartedAt: new Date().toISOString() } },
+        ).catch((error) => console.error("Failed to renew baseline claim", error));
+      }, 60_000);
       const claimedTask = await taskCollection.findOne({ _id: taskQueryId as any, userID: userId });
       const completedBaseline = claimedTask?.evaluationHistory?.find(
         (snapshot) => snapshot.stage === "baseline" && snapshot.evaluationKey === evaluationKey,
@@ -776,7 +784,7 @@ export async function runValEvaluation(req: AuthRequest, res: Response) {
         task_type: task.type || "annotation",
         task_id: taskId,
       },
-      { timeout: 3_600_000 },
+      { timeout: 0 },
     );
 
     const results: Array<{ predicted: string[]; ground_truth: string[] }> = evalData.results;
@@ -969,6 +977,8 @@ export async function runValEvaluation(req: AuthRequest, res: Response) {
         ? upstreamDetail
         : "Final evaluation could not finish. No results were saved; check the model service logs before retrying.",
     });
+  } finally {
+    clearInterval(baselineHeartbeat);
   }
 }
 
