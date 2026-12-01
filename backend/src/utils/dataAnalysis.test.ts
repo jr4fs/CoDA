@@ -67,3 +67,15 @@ test("analyzes uploaded prediction columns and record histories without inferenc
   const records = await loadAnalysisRecords(file, predictions.columns, "A", names, "prediction");
   assert.deepEqual(records.map((record) => record.labels), [["Legal", "Health"], ["Health", "Legal"]]);
 });
+
+test("keeps the same periods for indicators with different prediction coverage", async () => {
+  const file = path.join(temporary, "indicators.csv");
+  await fs.writeFile(file, "date,text,health,substance\n2025-01-01,a,Neither,\n2026-09-01,b,Referral,Neither");
+  const raw = await loadAnalysis(file, [], "text", false);
+  const health = summarizeAnalysis(raw, await loadAnalysis(file, ["Neither", "Referral"], "text", "health"));
+  const substance = summarizeAnalysis(raw, await loadAnalysis(file, ["Neither"], "text", "substance"));
+  assert.deepEqual(health.overTime.map(point => point.period), ["2025-Q1", "2026-Q3"]);
+  assert.deepEqual(substance.overTime.map(point => point.period), health.overTime.map(point => point.period));
+  assert.equal(substance.overTime[0].total, 0);
+  assert.deepEqual(substance.overTime[1].proportions, { Neither: 1 });
+});

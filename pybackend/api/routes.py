@@ -33,6 +33,7 @@ from models.rule_synthesis_schema import RuleSynthesisRequest, RuleSynthesisResp
 #from services.embedding_service import EmbeddingService
 from services.anonymizer.service import anonymize_csv_bytes, get_config_defaults
 from models.ollama_adapter import InferenceRequest, InferenceResponse, BatchInferenceRequest, BatchInferenceResponse, BatchInferenceSummary, ValEvalRequest, ValEvalResponse, ValEvalSampleResult, AutoLabelRequest, AutoLabelJobResponse, registry, selectable_model_keys
+from services.chat.validation_checkpoint import predict_validation_rows
 from services.chat.chat_service import ChatService
 from models.prompt_templating_model import PromptTemplate
 from services.chat.rule_synthesis_service import RuleSynthesisService
@@ -273,32 +274,37 @@ async def run_val_eval(request: ValEvalRequest):
         def is_active():
             return _eval_run_ids.get(task_key) == run_id
 
-        results = []
-        for sample in request.samples:
+        def check_active():
             if not is_active():
                 raise HTTPException(status_code=409, detail="Evaluation was cancelled or superseded")
+
+        async def infer(sample, position):
             try:
                 response = await asyncio.to_thread(
-                    chat_service_obj.send_chat,
-                    request.labels,
-                    request.task_definition,
-                    request.model_name,
-                    system_prompt,
-                    sample.text,
-                    request.user_input,
+                    chat_service_obj.send_chat, request.labels, request.task_definition,
+                    request.model_name, system_prompt, sample.text, request.user_input,
                 )
-                predicted = response["label"]
+                return ValEvalSampleResult(predicted=response["label"], ground_truth=sample.ground_truth).predicted
             except Exception as e:
-                print(f"[Val Eval] Model inference failed at sample {len(results) + 1}/{total}: {e}")
                 raise HTTPException(
                     status_code=502,
-                    detail=f"Model inference stopped at sample {len(results) + 1} of {total}. No evaluation was saved; check the model service logs before retrying.",
+                    detail=f"Model inference stopped at sample {position + 1} of {total}. Retry the same evaluation to resume.",
                 ) from e
-            results.append(ValEvalSampleResult(predicted=predicted, ground_truth=sample.ground_truth))
-            _eval_progress[task_key]["completed"] += 1
 
+        checkpoint_dir = Path(__file__).resolve().parents[2] / "metrics" / "validation-checkpoints"
+        fingerprint = json.dumps([request.model_dump(mode="json"), system_prompt,
+                                  os.getenv("LLM_PROVIDER", "ollama"), os.getenv("OPENROUTER_MODEL_MAP")],
+                                 sort_keys=True)
+        predictions = await predict_validation_rows(
+            request.samples, infer, check_active, lambda count: _eval_progress[task_key].update(completed=count),
+            directory=checkpoint_dir if request.task_id and request.checkpoint_generation else None,
+            fingerprint=fingerprint,
+        )
         _eval_progress[task_key]["done"] = True
-        return ValEvalResponse(results=results)
+        return ValEvalResponse(results=[
+            ValEvalSampleResult(predicted=labels, ground_truth=sample.ground_truth)
+            for sample, labels in zip(request.samples, predictions)
+        ])
 
     except HTTPException:
         if "task_key" in locals() and is_active():
@@ -316,7 +322,7 @@ async def get_auto_label_progress(job_id: str):
     """Return live progress for an in-flight auto-label job keyed by job_id (== MongoDB taskId)."""
     entry = _auto_label_progress.get(job_id)
     if not entry:
-        return {"completed": 0, "total": 0, "done": False}
+        return {"completed": 0, "total": 0, "done": True, "missing": True, "error": "Inference worker lost the job. Retry inference."}
     result = dict(entry)
     if result.get("done"):
         result["rows"] = _auto_label_results.get(job_id, [])
@@ -343,7 +349,7 @@ async def start_auto_label(request: AutoLabelRequest):
     job_id = request.job_id or str(uuid.uuid4())
     run_id = str(uuid.uuid4())
     _auto_label_run_ids[job_id] = run_id
-    _auto_label_progress[job_id] = {"completed": 0, "total": 0, "done": False}
+    _auto_label_progress[job_id] = {"completed": 0, "total": 0, "done": False, "runId": request.run_id}
     asyncio.create_task(_run_auto_label_job(job_id, run_id, request))
     return {"job_id": job_id}
 

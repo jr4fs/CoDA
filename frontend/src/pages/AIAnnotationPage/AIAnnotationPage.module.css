@@ -260,7 +260,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@media (width < 62em) {
   .page {
     height: auto;
     min-height: 100dvh;

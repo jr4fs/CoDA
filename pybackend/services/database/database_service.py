@@ -1,7 +1,7 @@
 import os
 from pymongo import MongoClient
 
-MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
+MONGODB_URI = os.getenv("MONGODB_URI") or os.getenv("DB_CONN_STRING", "mongodb://localhost:27017")
 DB_NAME = os.getenv("DB_NAME", "annotationTool")
 
 # Initialize client lazily

@@ -45,6 +45,7 @@ export interface EvaluationSnapshot {
 
 export interface Task {
   dashboardOnly?: boolean;
+  secondIndicator?: { labelColumn: string; labels: LabelItem[] };
   samplingVersion?: number;
   samplingSeed?: number;
   guideBudget?: number;

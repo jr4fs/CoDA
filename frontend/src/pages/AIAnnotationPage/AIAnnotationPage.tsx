@@ -109,7 +109,7 @@ export default function AnnotationPage() {
   return (
     <Box
       className={styles.page}
-      style={{ height: "100dvh", overflowX: "hidden", display: "flex", flexDirection: "column" }}
+      style={{ display: "flex", flexDirection: "column" }}
     >
       <div className={styles.orbOne} />
       <GuidedTour open={tourOpen} onClose={() => setTourOpen(false)}>
@@ -272,7 +272,7 @@ export default function AnnotationPage() {
         />
 
             <Grid gutter="md" align="stretch" className={styles.annotationGrid}>
-              <Grid.Col span={{ base: 12, md: 8 }} h="100%" className={styles.mainColumn}>
+              <Grid.Col span={{ base: 12, md: 8 }} className={styles.mainColumn}>
                 <GuidedTourStep className={styles.reviewTourStep} order={1} position="bottom" title="Batch Progress" description="Each batch contains ~10 samples. You review and mark each as correct or incorrect. After completing the batch, click 'Commit Batch' to synthesize rules.">
                   <Paper className={styles.reviewPaper} radius="lg" bg={surface}>
                     <Stack p="md" gap="md" className={styles.leftPanelScroll}>
@@ -405,7 +405,7 @@ export default function AnnotationPage() {
                 </GuidedTourStep>
               </Grid.Col>
 
-              <Grid.Col span={{ base: 12, md: 4 }} h="100%" className={styles.sidebarColumn}>
+              <Grid.Col span={{ base: 12, md: 4 }} className={styles.sidebarColumn}>
                 <GuidedTourStep
                   className={styles.reviewTourStep}
                   order={5}

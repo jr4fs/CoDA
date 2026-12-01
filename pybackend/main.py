@@ -6,9 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from pathlib import Path
 
-from api.routes import embedding_router, anonymize_router, chat_router
-
 load_dotenv(dotenv_path=Path(__file__).resolve().parents[1] / ".env")
+
+from api.routes import embedding_router, anonymize_router, chat_router
 
 def create_app() -> FastAPI:
     """

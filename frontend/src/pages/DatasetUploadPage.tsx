@@ -174,6 +174,8 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
   const [manualTaskName, setManualTaskName] = useState("");
   const [manualTaskDescription, setManualTaskDescription] = useState("");
   const [labelsJsonFile, setLabelsJsonFile] = useState<File | null>(null);
+  const [secondColumn, setSecondColumn] = useState<string | null>(null);
+  const [secondLabels, setSecondLabels] = useState<File | null>(null);
   const [config, setConfig] = useState<UploadConfig>(defaultUploadConfig);
   useEffect(() => {
     const preferred = liveModelOptions.find((option) => option.value === "gpt-oss:120b") ?? liveModelOptions.find((option) => option.value === "qwen:32b");
@@ -234,8 +236,9 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
   const hasManualTaskDetails =
     manualTaskName.trim().length > 0 && manualTaskDescription.trim().length > 0;
   const hasTaskDetails = taskDetailsMode === "file" ? Boolean(taskJsonFile) : hasManualTaskDetails;
+  const secondReady = secondColumn === null || Boolean(secondLabels && secondColumn.trim() && secondColumn.trim() !== config.labelColumn.trim());
   const isReady = Boolean(
-    dashboardOnly ? dValFile && hasTaskDetails && labelsJsonFile && config.textColumn.trim() && config.labelColumn.trim() :
+    dashboardOnly ? secondReady && dValFile && hasTaskDetails && labelsJsonFile && config.textColumn.trim() && config.labelColumn.trim() :
     dAllFile && hasTaskDetails && labelsJsonFile && config.textColumn.trim() &&
     config.selectedModel && config.evaluationBatchSize && config.evaluationTarget &&
     config.coverageSampleSize && (!dValFile || config.labelColumn.trim()) &&
@@ -260,6 +263,8 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
     setManualTaskDescription("");
     setLabelsJsonFile(null);
     setConfig(defaultUploadConfig);
+    setSecondColumn(null);
+    setSecondLabels(null);
     setError(null);
   }, []);
 
@@ -302,6 +307,7 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
       }
       const response = dashboardOnly ? await createDashboardTask({
         dataset: dValFile!, labels: labelsJsonFile,
+        secondIndicator: secondColumn?.trim() && secondLabels ? { labelColumn: secondColumn.trim(), labels: secondLabels } : undefined,
         taskFile: taskDetailsMode === "file" ? taskJsonFile ?? undefined : undefined,
         taskName: taskDetailsMode === "manual" ? manualTaskName.trim() : undefined,
         taskDescription: taskDetailsMode === "manual" ? manualTaskDescription.trim() : undefined,
@@ -355,6 +361,8 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
   }, [
     config,
     dashboardOnly,
+    secondColumn,
+    secondLabels,
     dAllFile,
     dValFile,
     hasTaskDetails,
@@ -498,6 +506,17 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
                       onChange={(event) => setConfigField("labelColumn", event.currentTarget.value)}
                       classNames={{ label: styles.configLabel, description: styles.configDescription, input: styles.configInput }}
                     />}
+                    {dashboardOnly && (secondColumn === null ? (
+                      <Button variant="light" onClick={() => setSecondColumn("")}>Add second indicator</Button>
+                    ) : <>
+                      <TextInput label="Second indicator prediction column" description="Use a different column in the same CSV."
+                        value={secondColumn} onChange={(event) => setSecondColumn(event.currentTarget.value)}
+                        error={secondColumn.trim() && secondColumn.trim() === config.labelColumn.trim() ? "Choose a different prediction column." : undefined} />
+                      <RequiredFileCard inputId="second-labels-json" accept=".json,application/json" icon={<IconBraces size={18}/>}
+                        label="Second indicator label set" selectLabel="Select JSON" hint="Labels for the second prediction column."
+                        file={secondLabels} onFileChange={setSecondLabels} />
+                      <Button variant="subtle" onClick={() => { setSecondColumn(null); setSecondLabels(null); }}>Remove second indicator</Button>
+                    </>)}
                   </Stack>
                 </Paper>
                 </GuidedTourStep>

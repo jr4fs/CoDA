@@ -192,6 +192,7 @@ function parseLabelsJson(buffer: Buffer) {
       labels?: Array<{
         name?: string;
         description?: string;
+        definition?: string;
         keywords?: string[];
         guidelines?: unknown;
         requiresEvidence?: boolean;
@@ -206,7 +207,7 @@ function parseLabelsJson(buffer: Buffer) {
     const seen = new Set<string>();
     return labels.map((label, idx) => {
       const name = label.name?.trim() || "";
-      const definition = label.description?.trim() || "";
+      const definition = label.description?.trim() || label.definition?.trim() || "";
       const keywords = Array.isArray(label.keywords)
         ? label.keywords.filter((kw) => typeof kw === "string").map((kw) => kw.trim()).filter(Boolean)
         : [];
@@ -282,6 +283,12 @@ export async function failOrphanedSampling() {
       { guideSamplingJobId: { $exists: true } },
       { $unset: { guideSamplingJobId: "", guideSamplingStartedAt: "" } },
     );
+    // This native deployment has one Node worker. Its validation requests died on restart.
+    await coll.updateMany({ baselineStatus: "running" }, { $set: { baselineStatus: "failed" } });
+    // Reattach to accepted Python jobs. A restarted Python worker reports lost jobs as failed.
+    for await (const task of coll.find({ finalInferenceStatus: "running" })) {
+      if (task.finalInferenceRunId) void watchFinalInference(String(task._id), task.userID, task.finalInferenceRunId);
+    }
     if (res.modifiedCount > 0) {
       console.log(
         `[startup] Marked ${res.modifiedCount} orphaned sampling_pending task(s) as sampling_error`,
@@ -889,6 +896,9 @@ export async function createDashboardTask(req: AuthRequest, res: Response) {
   if (!userID) return res.status(401).json({ success: false, message: "Unauthorized" });
   const files = req.files as Record<string, Express.Multer.File[]> | undefined;
   const csv = files?.dataset?.[0];
+  const secondLabels = files?.second_labels_json?.[0];
+  const secondColumn = String(req.body.second_label_column ?? "").trim();
+  let secondIndicator: Task["secondIndicator"];
   const labelsFile = files?.labels_json?.[0];
   const taskFile = files?.task_json?.[0];
   const textColumn = String(req.body.text_column ?? "").trim();
@@ -908,6 +918,12 @@ export async function createDashboardTask(req: AuthRequest, res: Response) {
     const columns = getCsvColumns(csv.buffer);
     if (!columns.includes(textColumn)) throw new Error(`The CSV has no "${textColumn}" text column.`);
     if (!columns.includes(labelColumn)) throw new Error(`The CSV has no "${labelColumn}" prediction column.`);
+    if (secondLabels || secondColumn) {
+      if (!secondLabels || !secondColumn) throw new Error("Provide both a prediction column and labels JSON for the second indicator.");
+      if (secondColumn === labelColumn) throw new Error("Choose a different prediction column for each indicator.");
+      if (!columns.includes(secondColumn)) throw new Error(`The CSV has no "${secondColumn}" prediction column.`);
+      secondIndicator = { labelColumn: secondColumn, labels: parseLabelsJson(secondLabels.buffer) };
+    }
     if (!countCsvDataRows(csv.buffer)) throw new Error("The CSV must contain at least one record.");
   } catch (error) {
     return res.status(400).json({ success: false, message: error instanceof Error ? error.message : "Invalid uploaded files." });
@@ -918,7 +934,7 @@ export async function createDashboardTask(req: AuthRequest, res: Response) {
     ensureUploadsDir();
     await fs.writeFile(filePath, csv.buffer);
     const task: Omit<Task, "_id"> = {
-      ...taskInfo, labels, labelColumn, modelName: "", userID, columns: [textColumn],
+      ...taskInfo, labels, labelColumn, ...(secondIndicator && { secondIndicator }), modelName: "", userID, columns: [textColumn],
       file: filename, restFile: filename, inputFileName: csv.originalname,
       labelsJsonRaw: labelsFile.buffer.toString("utf-8"),
       taskJsonRaw: taskFile?.buffer.toString("utf-8") ?? JSON.stringify(taskInfo),
@@ -1096,6 +1112,9 @@ export async function uploadTaskBundle(req: AuthRequest, res: Response) {
       });
     }
     if (dValFile) {
+      if (valRows.some(row => !String(row[textColumn || "text"] ?? "").trim())) {
+        return res.status(400).json({ success: false, message: "D_val requires nonempty text on every row so held-out records can be excluded from D_all." });
+      }
       const known = new Set(labels.map((label) => label.name));
       if (!valRows.length || valRows.some((row) => {
         const parsed = parseEvaluationLabels(row[labelColumn]);
@@ -1612,7 +1631,7 @@ export async function startAutoLabelJob(req: AuthRequest, res: Response) {
     const taskId = result.insertedId.toString();
 
     const userInput = Array.isArray(body.codebook) ? body.codebook.join("\n") : "";
-    void axios.post(
+    await axios.post(
       `${ML_BASE_URL}/inference/auto-label`,
       {
         file_path: body.filePath,
@@ -1625,8 +1644,9 @@ export async function startAutoLabelJob(req: AuthRequest, res: Response) {
         job_id: taskId,
       },
       { timeout: 3_600_000 },
-    ).catch((err: Error) => {
-      console.error("[startAutoLabelJob] Python job error:", err.message);
+    ).catch(async (error) => {
+      await collection.deleteOne({ _id: result.insertedId as any, userID, status: "auto_labeling" });
+      throw error;
     });
 
     return res.status(201).json({ success: true, taskId });
@@ -1692,6 +1712,7 @@ export async function startFinalInference(req: AuthRequest, res: Response) {
           user_input: userInput,
           task_type: task.type,
           job_id: taskId,
+          run_id: runId,
         },
         { timeout: 3_600_000 },
       ).then(() => { void watchFinalInference(taskId, userID, runId); })
@@ -1774,6 +1795,7 @@ async function watchFinalInference(taskId: string, userID: string, runId: string
       // Stop watching when this run has been cancelled, replaced, or saved.
       if (!await getCollection<Task>(TASKS_COLLECTION).findOne(filter, { projection: { _id: 1 } })) return;
       const { data } = await axios.get(`${ML_BASE_URL}/inference/auto-label/progress/${taskId}`, { timeout: 10_000 });
+      if (data.runId && data.runId !== runId) throw new Error("Inference worker did not accept this run");
       if (!data.done) continue;
       if (data.error) throw new Error(String(data.error));
       await persistFinalInferenceRows(taskId, userID, runId, data.rows ?? []);
@@ -1800,16 +1822,21 @@ export async function getAutoLabelProgress(req: AuthRequest, res: Response) {
     if (!task) return res.status(404).json({ success: false, message: "Task not found" });
     if (task.finalInferenceStatus === "cancelled")
       return res.json({ completed: 0, total: 0, done: true, cancelled: true });
+    if (task.finalInferenceStatus === "ready" && task.finalInferenceFile) {
+      const filtered = await filteredCompletedProgress(task, { done: true }, task.finalInferenceFile);
+      return res.json({ ...filtered, outputFile: task.finalInferenceFile });
+    }
+    if (task.finalInferenceStatus === "error")
+      return res.json({ completed: 0, total: 0, done: true, error: "Full-dataset inference failed. Retry inference." });
     const { data } = await axios.get(
       `${ML_BASE_URL}/inference/auto-label/progress/${taskId}`,
       { timeout: 5_000 },
     );
-    if (task.finalInferenceStatus === "ready" && task.finalInferenceFile) {
-      const filtered = await filteredCompletedProgress(task, data, task.finalInferenceFile);
-      return res.json({ ...filtered, outputFile: task.finalInferenceFile });
+    // A tab may poll between the Mongo claim and Python accepting the new run.
+    // The watcher checks for lost jobs after acceptance (and on server restart).
+    if (task.finalInferenceStatus === "running" && (data.missing || (data.runId && data.runId !== task.finalInferenceRunId))) {
+      return res.json({ completed: 0, total: 0, done: false });
     }
-    if (task.finalInferenceStatus === "error")
-      return res.json({ ...data, done: true, error: data.error || "Full-dataset inference failed" });
     if (data.done && !data.error && task.finalInferenceStatus === "running" && task.finalInferenceRunId) {
       const outputFile = await persistFinalInferenceRows(taskId, userID, task.finalInferenceRunId, data.rows ?? []);
       const filtered = outputFile ? await filteredCompletedProgress(task, data, outputFile) : data;
@@ -1822,7 +1849,6 @@ export async function getAutoLabelProgress(req: AuthRequest, res: Response) {
 }
 
 async function filteredCompletedProgress(task: Task, data: any, outputFile: string) {
-  if (!Array.isArray(data.rows) || !data.rows.length) return data;
   const separated = await taskSeparatedFile(task, getAnnotationOutputPath(path.basename(outputFile)));
   const csv = await fs.readFile(separated, "utf8");
   const rows = Papa.parse<Record<string, string>>(csv, { header: true, skipEmptyLines: true }).data;

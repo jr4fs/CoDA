@@ -772,6 +772,8 @@ export async function runValEvaluation(req: AuthRequest, res: Response) {
       }))
       .filter((s) => s.text.length > 0);
 
+    if (!samples.length) throw new Error("D_val contains no usable text samples");
+    const prior = [...(task.evaluationHistory ?? [])].reverse().find((item) => item.stage === stage);
     const ML_BASE_URL = process.env.ML_SERVICE_URL || "http://localhost:8000";
     const { data: evalData } = await axios.post(
       `${ML_BASE_URL}/inference/val-eval`,
@@ -783,11 +785,13 @@ export async function runValEvaluation(req: AuthRequest, res: Response) {
         user_input: evaluationCodebook.join("\n") || null,
         task_type: task.type || "annotation",
         task_id: taskId,
+        checkpoint_generation: JSON.stringify([stage, prior?.results.completedAt]),
       },
       { timeout: 0 },
     );
 
     const results: Array<{ predicted: string[]; ground_truth: string[] }> = evalData.results;
+    if (!Array.isArray(results) || results.length !== samples.length) throw new Error("Incomplete validation predictions");
     const labelNames = task.labels.map((l) => l.name);
     const pairs = results.map((r) => ({ predicted: r.predicted, truth: r.ground_truth }));
     const metrics = computeLabelMetrics(pairs, labelNames);

@@ -6,6 +6,12 @@ from models.ollama_adapter import SELECTABLE_MODEL_KEYS, _build_registry, select
 
 
 class ModelMappingTests(unittest.TestCase):
+    def test_persisted_task_types_use_the_annotation_prompt(self):
+        from models.prompt_templating_model import PromptTemplate
+        template = PromptTemplate()
+        for name in ["Multiclass", "Single-class"]:
+            self.assertEqual(template.get_task_system_prompt(name), template.get_task_system_prompt("annotation"))
+
     def test_new_tasks_offer_available_qwen_model_on_openrouter(self):
         self.assertEqual(
             selectable_model_keys("openrouter"),

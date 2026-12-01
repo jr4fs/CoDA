@@ -46,6 +46,7 @@ router.post("/upload", uploadCSV.single("file"), uploadTaskFile);
 
 router.post("/create-dashboard", uploadBundle.fields([
   { name: "dataset", maxCount: 1 },
+  { name: "second_labels_json", maxCount: 1 },
   { name: "labels_json", maxCount: 1 },
   { name: "task_json", maxCount: 1 },
 ]), createDashboardTask);

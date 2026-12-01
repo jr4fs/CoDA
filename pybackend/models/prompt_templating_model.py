@@ -8,21 +8,12 @@ class PromptTemplate(BaseModel):
         "rule_synthesis": "../prompts/rule_synthesis_prompt.md"
     }
     def get_task_system_prompt(self, task_name: str):
-        try:
-            current_dir = pathlib.Path(__file__).parent.resolve()
-            relative_path = self.task_dict.get(task_name)
-            
-            if not relative_path:
-                return "Error: Task not found in dictionary"
-
-            prompt_path = (current_dir / relative_path).resolve()
-            
-            with open(prompt_path, 'r', encoding='utf-8') as file:
-                system_prompt = file.read()
-            if len(system_prompt) < 1:
-                return "Error: File is empty"
-            return system_prompt
-        
-        except Exception as e:
-            return "Error: Task not found"
-        
+        # Persisted task types describe the label scheme of an annotation task.
+        key = "annotation" if task_name in {"Single-class", "Multiclass"} else task_name
+        if key not in self.task_dict:
+            raise ValueError(f"Unknown prompt type: {task_name}")
+        prompt_path = pathlib.Path(__file__).resolve().parent / self.task_dict[key]
+        system_prompt = prompt_path.read_text(encoding="utf-8")
+        if not system_prompt.strip():
+            raise ValueError(f"Empty system prompt: {key}")
+        return system_prompt

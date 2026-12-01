@@ -36,7 +36,7 @@ export async function renameTask(taskId: string, name: string) {
 
 export async function getDataAnalysisData(
   taskId: string,
-  options: { search?: string; sort?: string; label?: string; page?: number } = {},
+  options: { search?: string; sort?: string; label?: string; page?: number; indicator?: string } = {},
 ): Promise<DataAnalysisResponse> {
   const { data } = await apiClient.get<DataAnalysisResponse>(
     `/api/tasks/data-analysis/${encodeURIComponent(taskId)}`,
@@ -45,9 +45,10 @@ export async function getDataAnalysisData(
   return data;
 }
 
-export async function getDataAnalysisIdRecords(taskId: string, id: string): Promise<AnalysisRecord[]> {
+export async function getDataAnalysisIdRecords(taskId: string, id: string, indicator?: string): Promise<AnalysisRecord[]> {
   const { data } = await apiClient.get<{ success: boolean; records: AnalysisRecord[] }>(
     `/api/tasks/data-analysis/${encodeURIComponent(taskId)}/id/${encodeURIComponent(id)}`,
+    { params: { indicator } },
   );
   return data.records;
 }
@@ -89,12 +90,17 @@ export async function uploadFile(file: File): Promise<UploadFileResponse> {
 }
 
 export async function createDashboardTask(params: {
+  secondIndicator?: { labelColumn: string; labels: File };
   dataset: File; labels: File; taskFile?: File; taskName?: string; taskDescription?: string;
   taskType: "Multiclass" | "Single-class"; textColumn: string; labelColumn: string;
   onProgress?: (percent: number) => void;
 }): Promise<{ success: boolean; message?: string; taskId?: string; task?: Task }> {
   const form = new FormData();
   form.append("dataset", params.dataset);
+  if (params.secondIndicator) {
+    form.append("second_label_column", params.secondIndicator.labelColumn);
+    form.append("second_labels_json", params.secondIndicator.labels);
+  }
   form.append("labels_json", params.labels);
   if (params.taskFile) form.append("task_json", params.taskFile);
   if (params.taskName) form.append("task_name", params.taskName);

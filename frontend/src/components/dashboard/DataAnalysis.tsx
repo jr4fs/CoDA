@@ -34,7 +34,7 @@ const LABEL_COLORS: Record<string, string> = {
   "not relevant": "var(--chart-baseline)",
 };
 
-export default function DataAnalysis({ task }: { task: Task }) {
+export default function DataAnalysis({ task, indicator }: { task: Task; indicator?: "second" }) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortOption>("latest");
@@ -47,7 +47,7 @@ export default function DataAnalysis({ task }: { task: Task }) {
   useEffect(() => {
     if (!task._id) return setState({ status: "error" });
     let cancelled = false;
-    const load = () => void getDataAnalysisData(task._id!, { search, sort, label: filter === "all" ? undefined : filter, page })
+    const load = () => void getDataAnalysisData(task._id!, { search, sort, indicator, label: filter === "all" ? undefined : filter, page })
       .then((data) => { if (!cancelled) setState({ status: "ready", data }); })
       .catch(() => { if (!cancelled) setState({ status: "error" }); });
     const timer = window.setTimeout(load, search ? 250 : 0);
@@ -62,14 +62,14 @@ export default function DataAnalysis({ task }: { task: Task }) {
       window.clearInterval(poll);
       window.removeEventListener("tasks:updated", onUpdate);
     };
-  }, [task._id, search, sort, filter, page, state.status === "ready" ? state.data.predictionStatus : "loading"]);
+  }, [task._id, indicator, search, sort, filter, page, state.status === "ready" ? state.data.predictionStatus : "loading"]);
 
   useEffect(() => {
     if (!selectedId || !task._id) return setDetailRecords([]);
     let cancelled = false;
     setDetailRecords([]);
     setDetailStatus("loading");
-    void getDataAnalysisIdRecords(task._id, selectedId)
+    void getDataAnalysisIdRecords(task._id, selectedId, indicator)
       .then((records) => {
         if (!cancelled) { setDetailStatus("ready"); setDetailRecords(records.map((record) => ({
           id: record.id, text: record.text, labels: record.labels,
@@ -78,15 +78,16 @@ export default function DataAnalysis({ task }: { task: Task }) {
       })
       .catch(() => { if (!cancelled) { setDetailStatus("error"); setDetailRecords([]); } });
     return () => { cancelled = true; };
-  }, [task._id, selectedId]);
+  }, [task._id, selectedId, indicator]);
 
   if (state.status === "loading") return <Status title="Loading data analysis…" loading />;
   if (state.status === "error") return <Status title="Data analysis could not be loaded." description="Refresh the page or check the uploaded full dataset." />;
   if (state.data.status === "unavailable") return <Status title="The full dataset is unavailable." description="This task has no accessible D_all upload." />;
   if (!state.data.overview.totalEntries) return <Status title="The full dataset is empty." description="No records are available to summarize." />;
-  const labels = getAnalysisLabels(task.labels);
+  const config = indicator === "second" && task.secondIndicator ? task.secondIndicator : task;
+  const labels = getAnalysisLabels(config.labels);
   return <ReadyAnalysis
-    taskName={task.name} dashboardOnly={Boolean(task.dashboardOnly)} data={state.data} labels={labels} search={search} sort={sort} filter={filter} page={page}
+    taskName={task.secondIndicator ? `${task.name} — ${config.labelColumn}` : task.name} dashboardOnly={Boolean(task.dashboardOnly)} data={state.data} labels={labels} search={search} sort={sort} filter={filter} page={page}
     onSearch={(value) => { setPage(1); setSearch(value); }}
     onSort={(value) => { setPage(1); setSort(value); }}
     onFilter={(value) => { setPage(1); setFilter(value); }}
@@ -136,13 +137,13 @@ function ReadyAnalysis({ taskName, dashboardOnly, data, labels, search, sort, fi
   const hasIds = overview.uniqueIds > 0;
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+    <div className="@container grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       <div aria-hidden="true" style={{ position: "fixed", left: -10000, top: 0, width: 680, pointerEvents: "none" }}>
         <div ref={proportionChart}>{data.predictionStatus === "ready" && data.hasTimestamp && timeData.length > 0 && <TimeChart data={timeData} labels={labels} mode="proportion" multiLabel={data.multiLabelCount > 0} />}</div>
         <div ref={countChart}>{data.predictionStatus === "ready" && data.hasTimestamp && timeData.length > 0 && <TimeChart data={timeData} labels={labels} mode="count" multiLabel={data.multiLabelCount > 0} />}</div>
         <div ref={distributionChart}>{data.predictionStatus === "ready" && distribution.length > 0 && <OverallChart data={distribution} labels={labels} />}</div>
       </div>
-      <section className={`${CARD} min-w-0 flex flex-col gap-5 md:flex-row md:items-center md:justify-between`}>
+      <section className={`${CARD} min-w-0 flex flex-col gap-5 @2xl:flex-row @2xl:items-center @2xl:justify-between`}>
         <div><Heading title="Full Dataset Overview" description={dashboardOnly ? "All records in the uploaded dataset" : "All records in the original D_all upload"} /><button type="button" className="mt-3 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" disabled={exporting} onClick={() => void exportReport()}>{exporting ? "Preparing PDF…" : "Download PDF report"}</button></div>
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-8">
           <Metric label="Total Entries" value={overview.totalEntries} />
@@ -151,7 +152,7 @@ function ReadyAnalysis({ taskName, dashboardOnly, data, labels, search, sort, fi
         </dl>
       </section>
 
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-stretch gap-3 xl:grid-cols-[0.95fr_1.05fr]">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-stretch gap-3 @4xl:grid-cols-[0.95fr_1.05fr]">
       <Card>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <Heading

@@ -11,9 +11,7 @@
  */
 import { MongoClient } from "mongodb";
 import argon2 from "argon2";
-import dotenv from "dotenv";
-
-dotenv.config();
+import "../src/loadEnvironment";
 
 async function main() {
   const [username, email, password] = process.argv.slice(2);

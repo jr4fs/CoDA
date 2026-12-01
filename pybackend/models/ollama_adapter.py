@@ -243,6 +243,7 @@ class ValEvalRequest(BaseModel):
     user_input: Optional[str] = None
     task_type: str
     task_id: Optional[str] = None
+    checkpoint_generation: Optional[str] = None
 
 class ValEvalSampleResult(BaseModel):
     predicted: List[str]
@@ -261,6 +262,7 @@ class AutoLabelRequest(BaseModel):
     user_input: Optional[str] = None
     task_type: str
     job_id: Optional[str] = None
+    run_id: Optional[str] = None
 
 
 class AutoLabelJobResponse(BaseModel):

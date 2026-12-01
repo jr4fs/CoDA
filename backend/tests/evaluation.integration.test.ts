@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import jwt from "jsonwebtoken";
+import Papa from "papaparse";
 import { MongoClient } from "mongodb";
 
 const enabled = process.env.EVALUATION_INTEGRATION === "1";
@@ -228,18 +229,22 @@ test(
       assert.equal(frozen.reviewedCount, 4);
       await call(`${taskId}/evaluation/next`, "POST", {}, 409);
       const analysis = await call(`data-analysis/${taskId}`);
-      assert.equal(analysis.rows.length, 4);
-      assert.deepEqual(JSON.parse(analysis.rows[0].__evaluation_labels), [
-        "Legal",
-        "Health",
-      ]);
+      assert.equal(analysis.overview.totalEntries, 12);
+      const valDownload = await fetch(`${base}/api/tasks/${taskId}/dataset/d_val`, { headers });
+      assert.equal(valDownload.status, 200);
+      const validation = Papa.parse<Record<string, string>>(await valDownload.text(), { header: true, skipEmptyLines: true });
+      assert.equal(validation.data.length, 4);
+      assert.deepEqual(JSON.parse(validation.data[0].__evaluation_labels), ["Legal", "Health"]);
       const guides = await mongo
         .db("codex_evaluation_test")
         .collection("AnnotationDetails")
         .find({ taskId, source: "guide" })
         .toArray();
       assert.equal(guides.length, 3);
-      assert.ok(guides.every((record) => !used.has(record.recordId)));
+      // D_guide row positions are relative to the filtered CSV. Compare original source data.
+      const heldOutIds = new Set(validation.data.map(row => row.id));
+      const heldOutNotes = new Set(validation.data.map(row => row.__evaluation_text));
+      assert.ok(guides.every(record => !heldOutIds.has(record.sampleContent.id) && !heldOutNotes.has(record.sampleContent.text)));
       const legacy = await fetch(`${base}/api/embedding/sample`, {
         method: "POST",
         headers,

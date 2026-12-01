@@ -10,7 +10,8 @@ export default defineConfig({
   webServer: {
     command: "npm run dev -- --host 127.0.0.1 --port 15173",
     url: "http://127.0.0.1:15173",
-    reuseExistingServer: true,
+    env: process.env.EVALUATION_INTEGRATION === "1" ? { API_PROXY_TARGET: "http://127.0.0.1:18080" } : {},
+    reuseExistingServer: process.env.EVALUATION_INTEGRATION !== "1",
     timeout: 30_000,
   },
 });

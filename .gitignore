@@ -53,3 +53,4 @@ deploy/terraform/tf.plan
 # Deployment secrets/config
 deploy/config.env
 deploy/.generated.env
+logs/

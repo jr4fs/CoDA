@@ -142,6 +142,7 @@ export const useAIAnnotationController = () => {
 
   useEffect(
     () => () => {
+      baselineRequestedForTaskRef.current = null;
       if (finalInferencePollRef.current) clearInterval(finalInferencePollRef.current);
     },
     [],
@@ -158,6 +159,7 @@ export const useAIAnnotationController = () => {
       if (result.inProgress) {
         while (true) {
           await new Promise((resolve) => setTimeout(resolve, 3000));
+          if (baselineRequestedForTaskRef.current !== task._id) return;
           const latest = (await getTaskById(task._id)) as { task?: Task };
           if (latest.task?.baselineStatus === "failed") throw new Error("Baseline evaluation failed");
           if (latest.task?.evaluationHistory?.some((snapshot) =>
@@ -165,11 +167,11 @@ export const useAIAnnotationController = () => {
           )) break;
         }
       }
+      if (baselineRequestedForTaskRef.current !== task._id) return;
       setBaselineStatus({ taskId: task._id, state: "ready" });
       await refreshTaskData();
     } catch {
-      setBaselineStatus({ taskId: task._id, state: "failed" });
-      baselineRequestedForTaskRef.current = null;
+      if (baselineRequestedForTaskRef.current === task._id) setBaselineStatus({ taskId: task._id, state: "failed" });
     }
   };
 
@@ -232,9 +234,10 @@ export const useAIAnnotationController = () => {
 
   useEffect(() => {
     if (!task?._id) return;
+    let active = true;
     let id: ReturnType<typeof setInterval>;
     getValEvalProgress(task._id).then((p) => {
-      if (p.total > 0 && !p.done && p.completed < p.total) {
+      if (active && p.total > 0 && !p.done && p.completed < p.total) {
         setIsRunningValEval(true);
         setValEvalProgress({ completed: p.completed, total: p.total });
         id = setInterval(async () => {
@@ -246,7 +249,7 @@ export const useAIAnnotationController = () => {
         }, 1500);
       }
     }).catch(() => {});
-    return () => clearInterval(id);
+    return () => { active = false; clearInterval(id); };
   }, [task?._id]);
 
   const handleDownloadMetrics = async (filename?: string) => {

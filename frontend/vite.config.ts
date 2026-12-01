@@ -22,11 +22,11 @@ export default defineConfig({
     host: true,
     allowedHosts: true,
     proxy: {
-      "/api": "http://localhost:8080",
-      "/embedding": "http://localhost:8000",
-      "/anonymize": "http://localhost:8000",
-      "/chat": "http://localhost:8000",
-      "/inference": "http://localhost:8000",
+      "/api": process.env.API_PROXY_TARGET || "http://127.0.0.1:8080",
+      "/embedding": "http://127.0.0.1:8000",
+      "/anonymize": "http://127.0.0.1:8000",
+      "/chat": "http://127.0.0.1:8000",
+      "/inference": "http://127.0.0.1:8000",
     },
   },
 });

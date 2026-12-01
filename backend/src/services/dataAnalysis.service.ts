@@ -50,10 +50,13 @@ export async function getDataAnalysisSummary(req: AuthRequest, res: Response) {
     if (!task) return;
     const files = await sources(task, req.user!.userId, req.params.taskId);
     if (!files) return res.status(200).json({ success: true, status: "unavailable", source: "d_all" });
-    const names = task.labels.map((label) => label.name);
+    const indicator = req.query.indicator === undefined ? task :
+      task.dashboardOnly && req.query.indicator === "second" ? task.secondIndicator : undefined;
+    if (!indicator) return res.status(400).json({ success: false, message: "Unknown dashboard indicator" });
+    const names = indicator.labels.map((label) => label.name);
     const textColumn = task.columns?.[0] ?? "text";
     const raw = await loadAnalysis(files.rawFile, names, textColumn, false);
-    const predicted = task.dashboardOnly ? await loadAnalysis(files.rawFile, names, textColumn, task.labelColumn) : files.predictionFile ? await loadAnalysis(files.predictionFile, names, textColumn, true) : null;
+    const predicted = task.dashboardOnly ? await loadAnalysis(files.rawFile, names, textColumn, indicator.labelColumn) : files.predictionFile ? await loadAnalysis(files.predictionFile, names, textColumn, true) : null;
     const usable = predicted?.totalEntries === raw.totalEntries ? predicted : null;
     const search = String(req.query.search ?? "");
     const sort = String(req.query.sort ?? "latest");
@@ -77,13 +80,16 @@ export async function getDataAnalysisIdRecords(req: AuthRequest, res: Response) 
     if (!task) return;
     const files = await sources(task, req.user!.userId, req.params.taskId);
     if (!files) return res.status(404).json({ success: false, message: "Full dataset unavailable" });
-    const names = task.labels.map((label) => label.name);
+    const indicator = req.query.indicator === undefined ? task :
+      task.dashboardOnly && req.query.indicator === "second" ? task.secondIndicator : undefined;
+    if (!indicator) return res.status(400).json({ success: false, message: "Unknown dashboard indicator" });
+    const names = indicator.labels.map((label) => label.name);
     const textColumn = task.columns?.[0] ?? "text";
     const raw = await loadAnalysis(files.rawFile, names, textColumn, false);
-    const predicted = task.dashboardOnly ? await loadAnalysis(files.rawFile, names, textColumn, task.labelColumn) : files.predictionFile ? await loadAnalysis(files.predictionFile, names, textColumn, true) : null;
+    const predicted = task.dashboardOnly ? await loadAnalysis(files.rawFile, names, textColumn, indicator.labelColumn) : files.predictionFile ? await loadAnalysis(files.predictionFile, names, textColumn, true) : null;
     const usable = predicted?.totalEntries === raw.totalEntries ? predicted : null;
     const source = usable && !task.dashboardOnly ? files.predictionFile! : files.rawFile;
-    const records = await loadAnalysisRecords(source, (usable ?? raw).columns, req.params.id, names, task.dashboardOnly ? task.labelColumn : Boolean(usable));
+    const records = await loadAnalysisRecords(source, (usable ?? raw).columns, req.params.id, names, task.dashboardOnly ? indicator.labelColumn : Boolean(usable));
     return res.status(200).json({ success: true, records });
   } catch (error) {
     console.error("Error loading D_all ID records:", error);

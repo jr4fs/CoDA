@@ -96,7 +96,12 @@ async function analyze(filePath: string, knownLabels: string[], textColumn: stri
     const dateValue = dateColumn ? String(row[dateColumn] ?? "") : "";
     if (dateValue.trim()) snapshot.nonemptyDates++;
     const date = parseDate(dateValue);
-    if (date) snapshot.validDates++;
+    if (date) {
+      snapshot.validDates++;
+      // Keep the time axis tied to the dataset, including periods with missing predictions.
+      const month = date.toISOString().slice(0, 7);
+      if (!snapshot.months.has(month)) snapshot.months.set(month, { total: 0, counts: {} });
+    }
     const labels = typeof predicted === "string"
       ? parseUploadedLabels(row[predicted], known)
       : predicted ? parsePredictedLabels(row, knownLabels) : [];
@@ -107,10 +112,9 @@ async function analyze(filePath: string, knownLabels: string[], textColumn: stri
       if (date) {
         snapshot.datedClassifiedCount++;
         const month = date.toISOString().slice(0, 7);
-        const bucket = snapshot.months.get(month) ?? { total: 0, counts: {} };
+        const bucket = snapshot.months.get(month)!;
         bucket.total++;
         for (const label of labels) bucket.counts[label] = (bucket.counts[label] ?? 0) + 1;
-        snapshot.months.set(month, bucket);
       }
     }
     if (!id) {

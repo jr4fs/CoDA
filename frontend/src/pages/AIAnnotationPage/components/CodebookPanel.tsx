@@ -39,8 +39,8 @@ export function CodebookPanel({
   onRemoveStagedRule,
 }: CodebookPanelProps) {
   return (
-    <Paper radius="lg" h="100%" mah="85dvh" mih={0} bg={panelBg}>
-      <div style={{ display: "flex", flexDirection: "column", height: "100%", gap: 10, padding: 12 }}>
+    <Paper radius="lg" h="100%" mah="85dvh" mih={0} bg={panelBg} style={{ display: "flex", flexDirection: "column" }}>
+      <div style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1, gap: 10, padding: 12 }}>
         <Group justify="space-between">
           <Group gap="xs">
             <IconBook color="var(--app-text)" />
@@ -68,7 +68,7 @@ export function CodebookPanel({
 
         <Divider color={borderColor} />
 
-        <Stack gap="sm" style={{ flex: 1, overflow: "auto" }}>
+        <Stack gap="sm" role="region" aria-label="Codebook rules" tabIndex={0} style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto" }}>
           {codebook.length === 0 && stagedRules.length === 0 ? (
             <Center h={200}>
               <Text c={mutedColor} size="sm" ta="center">
