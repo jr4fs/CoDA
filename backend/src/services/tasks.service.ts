@@ -28,7 +28,7 @@ import zlib from "zlib";
 import { randomInt, randomUUID } from "crypto";
 import { AnnotationItem } from "@common/types/annotations";
 import { createDemoBaseline } from "../utils/demoBaseline";
-import { parseEvaluationLabels } from "@common/utils/evaluationLabels";
+import { configuredLabelResolver, parseEvaluationLabels } from "@common/utils/evaluationLabels";
 import { generateGuideBatch } from "./evaluationBuilder.jobs";
 import { separateDatasets } from "../utils/datasetSeparation";
 dotenv.config();
@@ -1115,12 +1115,21 @@ export async function uploadTaskBundle(req: AuthRequest, res: Response) {
       if (valRows.some(row => !String(row[textColumn || "text"] ?? "").trim())) {
         return res.status(400).json({ success: false, message: "D_val requires nonempty text on every row so held-out records can be excluded from D_all." });
       }
-      const known = new Set(labels.map((label) => label.name));
-      if (!valRows.length || valRows.some((row) => {
+      const resolve = configuredLabelResolver(labels.map(label => label.name));
+      let changed = false;
+      for (const row of valRows) {
         const parsed = parseEvaluationLabels(row[labelColumn]);
-        return !parsed.length || parsed.some((name) => !known.has(name)) ||
-          (taskInfo.type === "Single-class" && parsed.length !== 1);
-      })) return res.status(400).json({ success: false, message: "D_val must contain at least one valid configured label on every row." });
+        const canonical = parsed.map(resolve);
+        if (!canonical.length || canonical.includes(undefined) ||
+            (taskInfo.type === "Single-class" && canonical.length !== 1)) {
+          return res.status(400).json({ success: false, message: "D_val must contain at least one valid configured label on every row." });
+        }
+        if (canonical.some((name, i) => name !== parsed[i])) {
+          row[labelColumn] = JSON.stringify(canonical);
+          changed = true;
+        }
+      }
+      if (changed) dValFile.buffer = Buffer.from(Papa.unparse(valRows), "utf8");
     }
     if (!restColumns.includes(textColumn || "text")) {
       return res.status(400).json({

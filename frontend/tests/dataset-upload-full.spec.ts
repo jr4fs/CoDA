@@ -38,6 +38,9 @@ test("uploads a review dataset without a separate full dataset", async ({ page }
   await page.getByLabel("Keywords").fill("appointment\nreferral");
   await page.getByRole("button", { name: "Save labels" }).click();
   await page.locator("#unlabeled-dataset").setInputFiles({ name: "review.csv", mimeType: "text/csv", buffer: Buffer.from("note\nreview") });
+  await page.getByRole("button", { name: /Remove review.csv/ }).click();
+  await expect(page.getByRole("button", { name: "Upload and build D_val" })).toBeDisabled();
+  await page.locator("#unlabeled-dataset").setInputFiles({ name: "review.csv", mimeType: "text/csv", buffer: Buffer.from("note\nreview") });
   await expect(page.locator("#full-dataset")).toHaveCount(0);
   await page.getByRole("button", { name: "Upload and build D_val" }).click();
   await expect.poll(() => submitted).toBe(true);

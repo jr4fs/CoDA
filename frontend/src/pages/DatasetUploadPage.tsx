@@ -117,6 +117,10 @@ function RequiredFileCard({
               {preSelectAction.label}
             </button>
           ) : null}
+          {file && <button type="button" className={styles.fileButtonAction}
+            aria-label={`Remove ${file.name} from ${label}`} onClick={() => onFileChange(null)}>
+            Remove
+          </button>}
           <label htmlFor={inputId} className={styles.fileButton}>
             <IconUpload size={14}/>
             {selectLabel}
