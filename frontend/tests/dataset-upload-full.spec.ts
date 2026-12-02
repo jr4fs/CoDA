@@ -18,17 +18,25 @@ test("uploads a review dataset without a separate full dataset", async ({ page }
       const body = route.request().postDataBuffer()!.toString("latin1");
       expect(body).not.toContain('name="d_all_full"');
       expect(body).toContain('name="d_all"; filename="review.csv"');
+      expect(body).toContain('"taskname": "Example"');
+      expect(body).toContain('"name": "Referral"');
+      expect(body).toContain('"guidelines": []');
       submitted = true;
       return route.fulfill({ json: { success: true, taskId, task: { _id: taskId } } });
     }
     return route.fulfill({ json: { success: true, tasks: [], annotations: [] } });
   });
   await page.goto("/new-codebook");
-  await page.getByText("Enter details", { exact: true }).click();
+  await page.getByText("Enter task details", { exact: true }).click();
   await page.getByLabel("Task Name").fill("Example");
   await page.getByLabel("Description").fill("Example task");
+  await page.getByRole("button", { name: "Save task" }).click();
   await page.getByLabel("Text column name").fill("note");
-  await page.locator("#labels-json").setInputFiles({ name: "labels.json", mimeType: "application/json", buffer: Buffer.from('{"labels":[{"name":"A","definition":"A"}]}') });
+  await page.getByRole("button", { name: "Enter label details" }).click();
+  await page.getByLabel("Label name").fill("Referral");
+  await page.getByRole("dialog").getByLabel("Description").fill("Referral to a provider");
+  await page.getByLabel("Keywords").fill("appointment\nreferral");
+  await page.getByRole("button", { name: "Save labels" }).click();
   await page.locator("#unlabeled-dataset").setInputFiles({ name: "review.csv", mimeType: "text/csv", buffer: Buffer.from("note\nreview") });
   await expect(page.locator("#full-dataset")).toHaveCount(0);
   await page.getByRole("button", { name: "Upload and build D_val" }).click();

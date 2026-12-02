@@ -1,3 +1,4 @@
+import { SetupDetailsEditor, taskFile, type SetupDraft } from "./SetupDetailsEditor";
 import {
   Alert,
   Box,
@@ -12,7 +13,6 @@ import {
   Select,
   Stack,
   Text,
-  Textarea,
   TextInput,
   Title,
   useMantineColorScheme,
@@ -98,7 +98,7 @@ function RequiredFileCard({
         className={styles.fileInput}
         type="file"
         accept={accept}
-        onChange={(event) => onFileChange(event.currentTarget.files?.[0] || null)}
+        onChange={(event) => { onFileChange(event.currentTarget.files?.[0] || null); event.currentTarget.value = ""; }}
       />
       <Group justify="space-between" w="100%" wrap="wrap" className={styles.fileRowHeader}>
         <Group gap={8} wrap="nowrap">
@@ -170,9 +170,8 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
   const [dValFile, setDValFile] = useState<File | null>(null);
   const [dAllFile, setDAllFile] = useState<File | null>(null);
   const [taskJsonFile, setTaskJsonFile] = useState<File | null>(null);
-  const [taskDetailsMode, setTaskDetailsMode] = useState<"file" | "manual">("file");
-  const [manualTaskName, setManualTaskName] = useState("");
-  const [manualTaskDescription, setManualTaskDescription] = useState("");
+  const [editor, setEditor] = useState<"task" | "labels" | "second" | null>(null);
+  const [drafts] = useState(() => new WeakMap<File, SetupDraft>());
   const [labelsJsonFile, setLabelsJsonFile] = useState<File | null>(null);
   const [secondColumn, setSecondColumn] = useState<string | null>(null);
   const [secondLabels, setSecondLabels] = useState<File | null>(null);
@@ -205,9 +204,7 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
   // Pre-fill demo form and set mock files on mount
   useEffect(() => {
     if (isDemo) {
-      setTaskDetailsMode("manual");
-      setManualTaskName("Pangolin Conservation Sentiment");
-      setManualTaskDescription("Classify social media posts about pangolin conservation as positive, negative, or neutral toward conservation.");
+      setTaskJsonFile(taskFile("Pangolin Conservation Sentiment", "Classify social media posts about pangolin conservation as positive, negative, or neutral toward conservation."));
       setConfig(prev => ({
         ...prev,
         selectedModel: "qwen2.5:32b",
@@ -233,9 +230,7 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
     }
   }, [isDemo, setDemoTourOpen]);
 
-  const hasManualTaskDetails =
-    manualTaskName.trim().length > 0 && manualTaskDescription.trim().length > 0;
-  const hasTaskDetails = taskDetailsMode === "file" ? Boolean(taskJsonFile) : hasManualTaskDetails;
+  const hasTaskDetails = Boolean(taskJsonFile);
   const secondReady = secondColumn === null || Boolean(secondLabels && secondColumn.trim() && secondColumn.trim() !== config.labelColumn.trim());
   const isReady = Boolean(
     dashboardOnly ? secondReady && dValFile && hasTaskDetails && labelsJsonFile && config.textColumn.trim() && config.labelColumn.trim() :
@@ -258,9 +253,7 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
     setDValFile(null);
     setDAllFile(null);
     setTaskJsonFile(null);
-    setTaskDetailsMode("file");
-    setManualTaskName("");
-    setManualTaskDescription("");
+    setEditor(null);
     setLabelsJsonFile(null);
     setConfig(defaultUploadConfig);
     setSecondColumn(null);
@@ -308,19 +301,14 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
       const response = dashboardOnly ? await createDashboardTask({
         dataset: dValFile!, labels: labelsJsonFile,
         secondIndicator: secondColumn?.trim() && secondLabels ? { labelColumn: secondColumn.trim(), labels: secondLabels } : undefined,
-        taskFile: taskDetailsMode === "file" ? taskJsonFile ?? undefined : undefined,
-        taskName: taskDetailsMode === "manual" ? manualTaskName.trim() : undefined,
-        taskDescription: taskDetailsMode === "manual" ? manualTaskDescription.trim() : undefined,
+        taskFile: taskJsonFile ?? undefined,
         taskType: config.taskType, textColumn: config.textColumn.trim(), labelColumn: config.labelColumn.trim(),
         onProgress: setUploadProgress,
       }) : await uploadTaskBundle({
         onProgress: setUploadProgress,
         dValFile: dValFile ?? undefined,
         dAllFile: dAllFile!,
-        taskJsonFile: taskDetailsMode === "file" ? taskJsonFile ?? undefined : undefined,
-        taskName: taskDetailsMode === "manual" ? manualTaskName.trim() : undefined,
-        taskDescription:
-          taskDetailsMode === "manual" ? manualTaskDescription.trim() : undefined,
+        taskJsonFile: taskJsonFile ?? undefined,
         taskType: config.taskType,
         labelsJsonFile,
         textColumn: config.textColumn,
@@ -369,10 +357,7 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
     isDemo,
     labelsJsonFile,
     liveModelOptions,
-    manualTaskDescription,
-    manualTaskName,
     navigate,
-    taskDetailsMode,
     taskJsonFile,
   ]);
 
@@ -380,6 +365,14 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
     <Box className={styles.page} style={{minHeight: "100dvh", overflowX: "hidden", overflowY: "auto"}}>
       <div className={styles.orbOne}/>
       <Container fluid className={styles.hero}>
+        {editor && <SetupDetailsEditor task={editor === "task"}
+          initial={drafts.get((editor === "task" ? taskJsonFile : editor === "second" ? secondLabels : labelsJsonFile)!)}
+          close={() => setEditor(null)} save={(file, draft) => {
+            drafts.set(file, draft);
+            const select = editor === "task" ? setTaskJsonFile : editor === "second" ? setSecondLabels : setLabelsJsonFile;
+            select(file);
+            setEditor(null);
+          }} />}
         {!dashboardOnly && <StepTrackerBanner currentStep={1} evaluationFlow={!isDemo} onHelp={handleHelp}/>}
         <Group justify="space-between" align="center" wrap="nowrap">
           <Title className={styles.title}>{dashboardOnly ? "Create a Dashboard" : "Upload Your Task Files"}</Title>
@@ -469,7 +462,6 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
                     />
                     {!dValFile && <NumberInput label="Examples per label" description="Target expert-confirmed examples in D_val." min={1} max={1000} allowDecimal={false} value={config.evaluationTarget} onChange={value => setConfigField("evaluationTarget", typeof value === "number" ? value : "")} />}
                     {!dValFile && <NumberInput label="Records per round" description="Review this many narratives before the next D_val round." min={1} max={100} allowDecimal={false} value={config.evaluationBatchSize} onChange={value => setConfigField("evaluationBatchSize", typeof value === "number" ? value : "")} />}
-                    {taskDetailsMode === "manual" && <Select label="Labels per record" data={[{ value: "Multiclass", label: "One or more labels" }, { value: "Single-class", label: "Exactly one label" }]} value={config.taskType} onChange={value => setConfigField("taskType", value === "Single-class" ? "Single-class" : "Multiclass")} />}
                     <Select
                       label="Model"
                       description="Choose the exact model used for AI annotation."
@@ -514,6 +506,7 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
                         error={secondColumn.trim() && secondColumn.trim() === config.labelColumn.trim() ? "Choose a different prediction column." : undefined} />
                       <RequiredFileCard inputId="second-labels-json" accept=".json,application/json" icon={<IconBraces size={18}/>}
                         label="Second indicator label set" selectLabel="Select JSON" hint="Labels for the second prediction column."
+                        preSelectAction={{ label: "Enter label details", onClick: () => setEditor("second") }}
                         file={secondLabels} onFileChange={setSecondLabels} />
                       <Button variant="subtle" onClick={() => { setSecondColumn(null); setSecondLabels(null); }}>Remove second indicator</Button>
                     </>)}
@@ -545,50 +538,9 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
                         hint="JSON with taskname + description"
                         file={taskJsonFile}
                         onFileChange={setTaskJsonFile}
-                        hideMeta={taskDetailsMode === "manual"}
-                        templateAction={
-                          taskDetailsMode === "file"
-                            ? {
-                                label: "Download template",
-                                onClick: () => downloadContent("task.json", TASK_TEMPLATE),
-                              }
-                            : undefined
-                        }
-                        preSelectAction={{
-                          label: taskDetailsMode === "file" ? "Enter details" : "Use JSON",
-                          onClick: () =>
-                            setTaskDetailsMode((prev) => (prev === "file" ? "manual" : "file")),
-                        }}
-                      >
-                        {taskDetailsMode === "manual" && (
-                          <Stack gap={8} mt={8} w="100%">
-                          <TextInput
-                            label="Task Name"
-                            placeholder="e.g. Mental health theme detection"
-                            value={manualTaskName}
-                            onChange={(event) => setManualTaskName(event.currentTarget.value)}
-                            classNames={{
-                              label: styles.configLabel,
-                              input: styles.configInput,
-                            }}
-                          />
-                          <Textarea
-                            label="Description"
-                            placeholder="Describe what this task should classify and any scope boundaries."
-                            value={manualTaskDescription}
-                            onChange={(event) =>
-                              setManualTaskDescription(event.currentTarget.value)
-                            }
-                            minRows={3}
-                            autosize
-                            classNames={{
-                              label: styles.configLabel,
-                              input: styles.configInput,
-                            }}
-                          />
-                          </Stack>
-                        )}
-                      </RequiredFileCard>
+                        templateAction={{ label: "Download template", onClick: () => downloadContent("task.json", TASK_TEMPLATE) }}
+                        preSelectAction={{ label: "Enter task details", onClick: () => setEditor("task") }}
+                      />
                     </GuidedTourStep>
 
                     <GuidedTourStep
@@ -603,6 +555,7 @@ export default function DatasetUploadPage({ dashboardOnly = false }: { dashboard
                         label="Label set"
                         selectLabel="Select JSON"
                         hint="Names and definitions; optional keywords and guidelines"
+                        preSelectAction={{ label: "Enter label details", onClick: () => setEditor("labels") }}
                         file={labelsJsonFile}
                         onFileChange={setLabelsJsonFile}
                         templateAction={{

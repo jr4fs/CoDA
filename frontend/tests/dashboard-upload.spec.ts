@@ -32,9 +32,10 @@ test("creates and reopens an analysis-only dashboard and downloads reports", asy
   await page.goto("/new-dashboard");
   await expect(page.getByText("Unlabeled dataset")).toHaveCount(0);
   await expect(page.getByText("Model", { exact: true })).toHaveCount(0);
-  await page.getByText("Enter details", { exact: true }).click();
+  await page.getByText("Enter task details", { exact: true }).click();
   await page.getByLabel("Task Name").fill("Pilot");
   await page.getByLabel("Description").fill("Pilot analysis");
+  await page.getByRole("button", { name: "Save task" }).click();
   await page.locator("#labels-json").setInputFiles({ name: "labels.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ labels: [{ name: "Legal", definition: "Legal" }] })) });
   await page.locator("#validation-dataset").setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("id,date,text,prediction\nA,2026-01-01,Example,Legal\n") });
   await expect(page.getByLabel("Prediction label column")).toBeVisible();

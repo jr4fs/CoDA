@@ -58,10 +58,7 @@ export default function ModelPerformance({
   annotations,
   onDownloadPredictions,
 }: ModelPerformanceProps) {
-  const realBaseline = getCompatibleBaseline(task)?.results;
-  const demoBaseline = realBaseline ? undefined : task.demoBaseline;
-  const baseline = realBaseline ?? demoBaseline;
-  const baselineLabel = demoBaseline ? "Demo reference" : "Baseline";
+  const baseline = getCompatibleBaseline(task)?.results;
   const baselineRecorded = task.evaluationHistory?.some((snapshot) => snapshot.stage === "baseline");
 
   return (
@@ -81,7 +78,6 @@ export default function ModelPerformance({
         <MetricBreakdownCard
           finalResults={task.evalResults}
           baselineResults={baseline}
-          baselineLabel={baselineLabel}
         />
       </div>
 
@@ -98,17 +94,16 @@ export default function ModelPerformance({
         <LabelPerformanceCard
           task={task}
           baselineResults={baseline}
-          baselineLabel={baselineLabel}
           className="xl:col-span-4"
         />
       </div>
 
-      {realBaseline &&
-        getWrongPredictionCount(realBaseline) !== null &&
+      {baseline &&
+        getWrongPredictionCount(baseline) !== null &&
         getWrongPredictionCount(task.evalResults) !== null && (
           <div className="grid gap-4 xl:grid-cols-10">
             <ErrorReductionCard
-              baselineResults={realBaseline}
+              baselineResults={baseline}
               finalResults={task.evalResults}
               className="xl:col-span-3"
             />
@@ -731,7 +726,7 @@ function LabelPerformanceCard({
             />
             {hasBaseline && largestChange ? (
               <LabelInsight
-                label={baselineLabel === "Demo reference" ? "Largest difference" : "Largest gain"}
+                label="Largest gain"
                 value={`${largestChange.label} · ${formatPointChange(largestChange.score - largestChange.baselineScore)}`}
               />
             ) : (

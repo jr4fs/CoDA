@@ -1,4 +1,5 @@
-import { ActionIcon, Button, Center, Divider, Group, Paper, Stack, Text, Textarea, Tooltip } from "@mantine/core";
+import { useState } from "react";
+import { ActionIcon, Button, Center, Divider, Group, Modal, Paper, Stack, Text, Textarea, Tooltip } from "@mantine/core";
 import { IconBook, IconDownload, IconEdit, IconInfoCircle, IconPlus, IconTrash } from "@tabler/icons-react";
 
 interface CodebookPanelProps {
@@ -38,6 +39,7 @@ export function CodebookPanel({
   onToggleDeleteRule,
   onRemoveStagedRule,
 }: CodebookPanelProps) {
+  const [adding, setAdding] = useState(false);
   return (
     <Paper radius="lg" h="100%" mah="85dvh" mih={0} bg={panelBg} style={{ display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1, gap: 10, padding: 12 }}>
@@ -49,6 +51,11 @@ export function CodebookPanel({
             </Text>
           </Group>
           <Group gap="xs">
+            <Button size="xs" radius="xl" leftSection={<IconPlus size={14} />}
+              disabled={readOnly} title={readOnly ? "Continue review to add a guideline" : undefined}
+              onClick={() => setAdding(true)}>
+              Add guideline
+            </Button>
             <Button
               variant="filled"
               color="blue"
@@ -149,29 +156,15 @@ export function CodebookPanel({
           )}
         </Stack>
 
-        {!readOnly && (
-          <>
-            <Divider color={borderColor} />
-            <Stack gap="xs">
-              <Text size="sm" fw={700} c={mutedColor} tt="uppercase">
-                Add Codebook Rule
-              </Text>
-              <Group gap="xs">
-                <Textarea
-                  placeholder="Enter a custom rule..."
-                  variant="filled"
-                  size="sm"
-                  style={{ flex: 1 }}
-                  value={newRule}
-                  onChange={(e) => onNewRuleChange(e.currentTarget.value)}
-                />
-                <ActionIcon size="lg" color="blue" onClick={onAddRule}>
-                  <IconPlus size={20} />
-                </ActionIcon>
-              </Group>
-            </Stack>
-          </>
-        )}
+        <Modal opened={adding && !readOnly} onClose={() => setAdding(false)} title="Add guideline" centered>
+          <Stack>
+            <Textarea label="Guideline" data-autofocus value={newRule}
+              onChange={(event) => onNewRuleChange(event.currentTarget.value)} />
+            <Button disabled={!newRule.trim()} onClick={() => { onAddRule(); setAdding(false); }}>
+              Add to pending guidelines
+            </Button>
+          </Stack>
+        </Modal>
       </div>
     </Paper>
   );

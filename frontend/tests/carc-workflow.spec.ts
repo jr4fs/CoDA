@@ -19,9 +19,10 @@ test("creates, reopens and drills into two independent multiclass indicators", a
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/new-dashboard");
-  await page.getByText("Enter details", { exact: true }).click();
+  await page.getByText("Enter task details", { exact: true }).click();
   await page.getByLabel("Task Name").fill("Combined indicators");
   await page.getByLabel("Description").fill("Synthetic shared records");
+  await page.getByRole("button", { name: "Save task" }).click();
   await page.getByLabel("Text column name").fill("text");
   await page.getByLabel("Prediction label column", { exact: true }).fill("Mental health");
   await page.getByRole("button", { name: "Add second indicator" }).click();
@@ -73,5 +74,11 @@ for (const width of [1440, 950, 390]) {
     expect(await rules.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(500);
     await rules.evaluate(el => { el.scrollTop = el.scrollHeight; });
     await expect(rules.getByText("Guideline 80", { exact: true })).toBeInViewport();
+    const add = page.getByRole("button", { name: "Add guideline", exact: true });
+    await expect(add).toBeInViewport();
+    await add.click();
+    await page.getByRole("textbox", { name: "Guideline" }).fill("New review guideline");
+    await page.getByRole("button", { name: "Add to pending guidelines" }).click();
+    await expect(rules.getByText("New review guideline")).toHaveCount(1);
   });
 }

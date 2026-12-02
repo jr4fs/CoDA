@@ -84,12 +84,13 @@ describe("ModelPerformance", () => {
     expect(html).toContain("66.7%");
   });
 
-  it("marks the majority-label demo reference without claiming model error reduction", () => {
+  it("shows final scores alone when a task only has a demo reference", () => {
     const task = fullTask();
     const html = render(<ModelPerformance task={{ ...task, demoBaseline: task.evalResults }} annotations={[]} />);
 
-    expect(html).not.toContain("Demo reference predicts the most common label");
-    expect(html).toContain("Demo reference F1");
+    expect(html).not.toContain("Demo reference");
+    expect(html).not.toContain("Baseline F1");
+    expect(html).toContain("Final Evaluation");
     expect(html).not.toContain("Error Reduction");
   });
 
