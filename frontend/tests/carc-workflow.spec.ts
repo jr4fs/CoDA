@@ -24,28 +24,32 @@ test("creates, reopens and drills into two independent multiclass indicators", a
   await page.getByLabel("Description").fill("Synthetic shared records");
   await page.getByRole("button", { name: "Save task" }).click();
   await page.getByLabel("Text column name").fill("text");
-  await page.getByLabel("Prediction label column", { exact: true }).fill("Mental health");
+  await page.getByLabel("Prediction label column", { exact: true }).fill("prediction_a");
   await page.getByRole("button", { name: "Add second indicator" }).click();
-  await page.getByLabel("Second indicator prediction column").fill("Substance use");
+  await page.getByLabel("Second indicator prediction column").fill("prediction_b");
   for (const [id, names] of [["labels-json", ["Referral", "Discussion", "Neither"]], ["second-labels-json", ["Current", "Historical", "Neither"]]] as const) {
     const labels = names.map(name => ({ name, description: name }));
     await page.locator("#" + id).setInputFiles({ name: id + ".json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ labels })) });
   }
   await page.locator("#validation-dataset").setInputFiles({ name: "shared.csv", mimeType: "text/csv", buffer: Buffer.from(
-    "id,date,text,Mental health,Substance use\nA,2026-01-01,one,Referral,Neither\nA,2026-02-01,two,Discussion,Current\nB,2026-01-02,three,Neither,Historical\nC,2026-02-02,four,Neither,\n") });
+    "id,date,text,prediction_a,prediction_b\nA,2026-01-01,one,Referral,Neither\nA,2026-02-01,two,Discussion,Current\nB,2026-01-02,three,Neither,Historical\nC,2026-02-02,four,Neither,\n") });
   await page.getByRole("button", { name: "Create dashboard", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard\/[a-f0-9]{24}$/);
   await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Data Insights", exact: true })).toBeVisible();
+  await expect(page.getByText("Synthetic shared records", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Physical Health", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/4 of 4 records classified/)).toBeVisible();
-  await page.getByRole("button", { name: "Substance use", exact: true }).click();
+  await page.getByRole("button", { name: "Mental Health", exact: true }).click();
   await expect(page.getByText(/3 of 4 records classified/)).toBeVisible();
   await page.getByRole("button", { name: "View", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Mental Health", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.getByText("Current", { exact: true }).first()).toBeVisible();
-  await dialog.getByRole("button", { name: "Mental health", exact: true }).click();
+  await dialog.getByRole("button", { name: "Physical Health", exact: true }).click();
   await expect(dialog.getByText("Referral", { exact: true }).first()).toBeVisible();
   await dialog.getByRole("button", { name: "Close record analytics" }).click();
-  await expect(page.getByRole("button", { name: "Mental health", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Physical Health", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 for (const width of [1440, 950, 390]) {

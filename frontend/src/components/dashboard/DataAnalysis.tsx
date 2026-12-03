@@ -39,7 +39,7 @@ export default function DataAnalysis({ task }: { task: Task }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selector = task.secondIndicator && (
     <div role="group" aria-label="Indicator" className="flex flex-wrap gap-1">
-      {[task.labelColumn, task.secondIndicator.labelColumn].map((name, index) => (
+      {["Physical Health", "Mental Health"].map((name, index) => (
         <button type="button" key={name} aria-pressed={index === Number(indicator === "second")}
           className="rounded-md border border-border px-3 py-1 !text-xs aria-pressed:bg-primary aria-pressed:text-white"
           onClick={() => setIndicator(index === 1 ? "second" : undefined)}>{name}</button>

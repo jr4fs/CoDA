@@ -310,7 +310,7 @@ export default function DashboardPage() {
   if (task.dashboardOnly) return (
     <main className="dashboard-shell px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto flex w-full max-w-[1138px] flex-col gap-6">
-        <header><h1 className="text-xl font-semibold">{task.name}</h1><p className="mt-1 text-sm text-muted-foreground">{task.description}</p></header>
+        <header><h1 className="text-xl font-semibold">Data Insights</h1><p className="mt-1 text-sm text-muted-foreground">{task.description}</p></header>
         <DataAnalysis key={task._id} task={task} />
       </div>
     </main>
