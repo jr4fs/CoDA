@@ -1,5 +1,5 @@
 import { ArrowUpDown, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { CartesianGrid, ReferenceLine, Scatter, ScatterChart, XAxis, YAxis, ZAxis } from "recharts";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
@@ -15,6 +15,7 @@ export interface AnalysisLabel {
   color: string;
 }
 interface Props {
+  selector?: ReactNode;
   open: boolean;
   summary: IdSummary | null;
   records: NormalizedRecord[];
@@ -36,7 +37,7 @@ interface ActivityPoint {
   count: number;
 }
 
-export default function RecordAnalyticsDialog({ open, summary, records, recordsReady = true, recordsError = false, labels, previousId, nextId, onSelectId, onOpenChange }: Props) {
+export default function RecordAnalyticsDialog({ selector, open, summary, records, recordsReady = true, recordsError = false, labels, previousId, nextId, onSelectId, onOpenChange }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
   const [filter, setFilter] = useState("all");
@@ -195,7 +196,7 @@ export default function RecordAnalyticsDialog({ open, summary, records, recordsR
               <h3 className={titleClass}>Activity Over Time</h3>
               <p className="mt-0.5 text-[10px] text-muted-foreground">Click a point to learn more about a record.</p>
             </div>
-            <Legend labels={labels} />
+            <div className="flex flex-col items-start gap-2 sm:items-end"><Legend labels={labels} />{selector}</div>
           </div>
           {plottedData.length ? (
             <ChartContainer config={chartConfig} className="mt-3 h-[160px] w-full aspect-auto" aria-label={`Activity timeline for record ${summary.id}`}>
@@ -287,9 +288,9 @@ export default function RecordAnalyticsDialog({ open, summary, records, recordsR
                       </p>
                       {record.text.length > 150 && (
                         <button type="button"
-                          className="mt-1 min-h-6 pl-3.5 text-[10px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:underline"
+                          className="mt-1 min-h-6 pl-3.5 !text-[11px] !leading-4 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:underline"
                           onClick={() => setExpanded(isExpanded ? null : index)}>
-                          {isExpanded ? "Show less ↑" : "View full record ↓"}
+                          {isExpanded ? "Show less ↑" : "View full note ↓"}
                         </button>
                       )}
                     </div>

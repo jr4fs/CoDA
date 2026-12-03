@@ -34,13 +34,30 @@ const LABEL_COLORS: Record<string, string> = {
   "not relevant": "var(--chart-baseline)",
 };
 
-export default function DataAnalysis({ task, indicator }: { task: Task; indicator?: "second" }) {
+export default function DataAnalysis({ task }: { task: Task }) {
+  const [indicator, setIndicator] = useState<"second" | undefined>();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selector = task.secondIndicator && (
+    <div role="group" aria-label="Indicator" className="flex flex-wrap gap-1">
+      {[task.labelColumn, task.secondIndicator.labelColumn].map((name, index) => (
+        <button type="button" key={name} aria-pressed={index === Number(indicator === "second")}
+          className="rounded-md border border-border px-3 py-1 !text-xs aria-pressed:bg-primary aria-pressed:text-white"
+          onClick={() => setIndicator(index === 1 ? "second" : undefined)}>{name}</button>
+      ))}
+    </div>
+  );
+  return <>{selector}<IndicatorAnalysis key={indicator ?? "first"} task={task} indicator={indicator}
+    selector={selector} selectedId={selectedId} setSelectedId={setSelectedId} /></>;
+}
+
+function IndicatorAnalysis({ task, indicator, selector, selectedId, setSelectedId }: {
+  task: Task; indicator?: "second"; selector: ReactNode; selectedId: string | null; setSelectedId: (id: string | null) => void;
+}) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortOption>("latest");
   const [filter, setFilter] = useState("all");
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailRecords, setDetailRecords] = useState<NormalizedRecord[]>([]);
   const [detailStatus, setDetailStatus] = useState<"loading" | "ready" | "error">("loading");
 
@@ -86,7 +103,7 @@ export default function DataAnalysis({ task, indicator }: { task: Task; indicato
   if (!state.data.overview.totalEntries) return <Status title="The full dataset is empty." description="No records are available to summarize." />;
   const config = indicator === "second" && task.secondIndicator ? task.secondIndicator : task;
   const labels = getAnalysisLabels(config.labels);
-  return <ReadyAnalysis
+  return <ReadyAnalysis selector={selector}
     taskName={task.secondIndicator ? `${task.name} — ${config.labelColumn}` : task.name} dashboardOnly={Boolean(task.dashboardOnly)} data={state.data} labels={labels} search={search} sort={sort} filter={filter} page={page}
     onSearch={(value) => { setPage(1); setSearch(value); }}
     onSort={(value) => { setPage(1); setSort(value); }}
@@ -95,7 +112,8 @@ export default function DataAnalysis({ task, indicator }: { task: Task; indicato
   />;
 }
 
-function ReadyAnalysis({ taskName, dashboardOnly, data, labels, search, sort, filter, page, onSearch, onSort, onFilter, onPage, selectedId, onSelectId, detailRecords, detailStatus }: {
+function ReadyAnalysis({ selector, taskName, dashboardOnly, data, labels, search, sort, filter, page, onSearch, onSort, onFilter, onPage, selectedId, onSelectId, detailRecords, detailStatus }: {
+  selector: ReactNode;
   taskName: string;
   dashboardOnly: boolean;
   data: DataAnalysisResponse;
@@ -133,7 +151,11 @@ function ReadyAnalysis({ taskName, dashboardOnly, data, labels, search, sort, fi
   const selectedLabel = labels.find((label) => label.key === filter);
   const overallShare = distribution.find((item) => item.label === filter)?.proportion ?? 0;
   const selectedIndex = visible.findIndex((item) => item.id === selectedId);
-  const selected = selectedIndex < 0 ? null : visible[selectedIndex];
+  const selected = visible[selectedIndex] ?? (selectedId ? {
+    id: selectedId, activityCount: detailRecords.length,
+    labelCounts: Object.fromEntries(labels.map(label => [label.key, detailRecords.filter(record => record.labels?.includes(label.key)).length])),
+    lastActivity: detailRecords.reduce<Date | undefined>((last, record) => record.timestamp && (!last || record.timestamp > last) ? record.timestamp : last, undefined),
+  } : null);
   const hasIds = overview.uniqueIds > 0;
 
   return (
@@ -288,7 +310,7 @@ function ReadyAnalysis({ taskName, dashboardOnly, data, labels, search, sort, fi
         <button type="button" disabled={page * data.pageSize >= data.totalIds} onClick={() => onPage(page + 1)} className="min-h-9 px-2 disabled:opacity-40">Next</button>
       </div>}
     </section>}
-      <RecordAnalyticsDialog
+      <RecordAnalyticsDialog selector={selector}
         recordsReady={detailStatus === "ready"}
         recordsError={detailStatus === "error"}
         open={Boolean(selected)}

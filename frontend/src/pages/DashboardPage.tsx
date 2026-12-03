@@ -311,13 +311,7 @@ export default function DashboardPage() {
     <main className="dashboard-shell px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto flex w-full max-w-[1138px] flex-col gap-6">
         <header><h1 className="text-xl font-semibold">{task.name}</h1><p className="mt-1 text-sm text-muted-foreground">{task.description}</p></header>
-        {task.secondIndicator ? <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">{[undefined, "second" as const].map((indicator) => {
-          const name = indicator ? task.secondIndicator!.labelColumn : task.labelColumn;
-          return <section key={name} aria-label={name} className="min-w-0">
-            <h2 className="mb-3 text-lg font-semibold">{name}</h2>
-            <DataAnalysis task={task} indicator={indicator} />
-          </section>;
-        })}</div> : <DataAnalysis task={task} />}
+        <DataAnalysis key={task._id} task={task} />
       </div>
     </main>
   );

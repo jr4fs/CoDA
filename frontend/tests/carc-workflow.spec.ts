@@ -36,22 +36,16 @@ test("creates, reopens and drills into two independent multiclass indicators", a
   await page.getByRole("button", { name: "Create dashboard", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard\/[a-f0-9]{24}$/);
   await page.reload();
-  const health = page.getByRole("region", { name: "Mental health", exact: true });
-  const substance = page.getByRole("region", { name: "Substance use", exact: true });
-  await expect(health.getByText(/4 of 4 records classified/)).toBeVisible();
-  await expect(substance.getByText(/3 of 4 records classified/)).toBeVisible();
-  await expect(health.getByText("2 (50%)", { exact: true }).last()).toBeVisible();
-  await expect(substance.getByText("1 (33%)", { exact: true }).last()).toBeVisible();
-  const left = await health.getByText("Label Distribution Over Time", { exact: true }).boundingBox();
-  const right = await substance.getByText("Label Distribution Over Time", { exact: true }).boundingBox();
-  expect(right!.x).toBeGreaterThan(left!.x + left!.width);
-  expect(Math.abs(right!.y - left!.y)).toBeLessThan(5);
-  await substance.getByRole("button", { name: "Count", exact: true }).click();
-  await expect(health.getByRole("button", { name: "Proportion", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await substance.getByRole("button", { name: "View", exact: true }).first().click();
+  await expect(page.getByText(/4 of 4 records classified/)).toBeVisible();
+  await page.getByRole("button", { name: "Substance use", exact: true }).click();
+  await expect(page.getByText(/3 of 4 records classified/)).toBeVisible();
+  await page.getByRole("button", { name: "View", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Current", { exact: true }).first()).toBeVisible();
-  await expect(dialog.getByText("Referral", { exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Mental health", exact: true }).click();
+  await expect(dialog.getByText("Referral", { exact: true }).first()).toBeVisible();
+  await dialog.getByRole("button", { name: "Close record analytics" }).click();
+  await expect(page.getByRole("button", { name: "Mental health", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 for (const width of [1440, 950, 390]) {
